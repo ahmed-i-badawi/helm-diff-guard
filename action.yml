@@ -1,0 +1,46 @@
+name: "Helm Diff Guard"
+description: "Flag dangerous Kubernetes and Helm manifest diffs before deployment."
+author: "ahmed-i-badawi"
+
+branding:
+  icon: "shield"
+  color: "red"
+
+inputs:
+  before:
+    description: "Path to the rendered baseline YAML or JSON manifest file"
+    required: true
+  after:
+    description: "Path to the rendered candidate YAML or JSON manifest file"
+    required: true
+  format:
+    description: "Output format (text, json, github)"
+    required: false
+    default: "github"
+  fail-on-issues:
+    description: "Fail the step with exit code 1 when dangerous diffs are detected"
+    required: false
+    default: "true"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version-file: ${{ github.action_path }}/go.mod
+
+    - name: Build helm-diff-guard
+      shell: bash
+      run: |
+        cd "${{ github.action_path }}"
+        go build -o "${{ runner.temp }}/helm-diff-guard" ./cmd/helm-diff-guard
+
+    - name: Run helm-diff-guard
+      shell: bash
+      run: |
+        "${{ runner.temp }}/helm-diff-guard" \
+          --before="${{ inputs.before }}" \
+          --after="${{ inputs.after }}" \
+          --format="${{ inputs.format }}" \
+          --fail-on-issues="${{ inputs.fail-on-issues }}"
