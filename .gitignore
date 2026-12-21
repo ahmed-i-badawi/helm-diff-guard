@@ -1,0 +1,4 @@
+/helm-diff-guard
+/helm-diff-guard.exe
+coverage.out
+*.coverprofile
