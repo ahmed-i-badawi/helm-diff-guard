@@ -42,6 +42,7 @@ Render baseline and candidate charts, then compare them:
 helm template payments ./chart -f values-prod.yaml > before.yaml
 helm template payments ./chart -f values-prod.yaml --set image.tag=v2.1.0 > after.yaml
 helm-diff-guard --before before.yaml --after after.yaml
+helm-diff-guard --before before.yaml --after after.yaml --ignore-kind ConfigMap,Secret
 ```
 
 ### Flags
@@ -52,6 +53,7 @@ helm-diff-guard --before before.yaml --after after.yaml
 | `--after` | `""` | Path to candidate rendered YAML or JSON manifest (or 2nd positional argument) |
 | `--format` | `text` | Output format: `text`, `json`, or `github` |
 | `--fail-on-issues` | `true` | Exit 1 when any dangerous diff is detected |
+| `--ignore-kind` | `""` | Comma-separated Kubernetes kinds to skip during diff checks |
 | `--version` | `false` | Print version and exit |
 
 ## GitHub Action
