@@ -5,12 +5,28 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/ahmed-i-badawi/helm-diff-guard/internal/guard"
 	"github.com/ahmed-i-badawi/helm-diff-guard/internal/yaml"
 )
 
 const version = "0.1.0"
+
+type kindListFlag []string
+
+func (k *kindListFlag) String() string {
+	return strings.Join(*k, ",")
+}
+
+func (k *kindListFlag) Set(val string) error {
+	for _, part := range strings.Split(val, ",") {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			*k = append(*k, trimmed)
+		}
+	}
+	return nil
+}
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
@@ -25,11 +41,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 	var format string
 	var failOnIssues bool
 	var showVersion bool
+	var ignoreKinds kindListFlag
 
 	fs.StringVar(&beforePath, "before", "", "path to baseline rendered YAML/JSON manifest")
 	fs.StringVar(&afterPath, "after", "", "path to candidate rendered YAML/JSON manifest")
 	fs.StringVar(&format, "format", "text", "output format: text, json, or github")
 	fs.BoolVar(&failOnIssues, "fail-on-issues", true, "exit 1 when dangerous diffs are detected")
+	fs.Var(&ignoreKinds, "ignore-kind", "comma-separated Kubernetes kinds to skip during diff checks")
 	fs.BoolVar(&showVersion, "version", false, "print version and exit")
 
 	if err := fs.Parse(args); err != nil {
@@ -48,7 +66,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		afterPath = pos[1]
 	}
 	if beforePath == "" || afterPath == "" {
-		fmt.Fprintln(stderr, "usage: helm-diff-guard --before <file> --after <file> [--format=text|json|github] [--fail-on-issues=true]")
+		fmt.Fprintln(stderr, "usage: helm-diff-guard --before <file> --after <file> [--format=text|json|github] [--fail-on-issues=true] [--ignore-kind=Kind1,Kind2]")
 		return 2
 	}
 
@@ -74,7 +92,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	report := guard.Compare(beforeDocs, afterDocs)
+	report := guard.CompareWithOptions(beforeDocs, afterDocs, guard.Options{IgnoreKinds: ignoreKinds})
 	if err := guard.WriteReport(stdout, report, format); err != nil {
 		fmt.Fprintf(stderr, "write report: %v\n", err)
 		return 2

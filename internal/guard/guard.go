@@ -59,10 +59,27 @@ func (k resourceKey) String() string {
 	return fmt.Sprintf("%s/%s/%s", k.Kind, k.Namespace, k.Name)
 }
 
+// Options configures manifest comparison behavior.
+type Options struct {
+	IgnoreKinds []string
+}
+
 // Compare inspects before and after manifest sets and returns a Report of dangerous diffs.
 func Compare(before, after []map[string]any) Report {
+	return CompareWithOptions(before, after, Options{})
+}
+
+// CompareWithOptions inspects before and after manifest sets using the provided Options.
+func CompareWithOptions(before, after []map[string]any, opts Options) Report {
 	beforeIdx := indexManifests(before)
 	afterIdx := indexManifests(after)
+
+	ignored := make(map[string]bool, len(opts.IgnoreKinds))
+	for _, kind := range opts.IgnoreKinds {
+		if k := strings.ToLower(strings.TrimSpace(kind)); k != "" {
+			ignored[k] = true
+		}
+	}
 
 	report := Report{
 		BeforeResources: len(before),
@@ -70,6 +87,9 @@ func Compare(before, after []map[string]any) Report {
 	}
 
 	for key, bDoc := range beforeIdx {
+		if ignored[strings.ToLower(key.Kind)] {
+			continue
+		}
 		aDoc, exists := afterIdx[key]
 
 		if key.Kind == "PersistentVolumeClaim" && !exists {

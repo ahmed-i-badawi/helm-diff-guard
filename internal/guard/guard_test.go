@@ -227,3 +227,55 @@ func TestWriteReportFormats(t *testing.T) {
 		t.Fatalf("unexpected json output: %s", js.String())
 	}
 }
+
+func TestCompareWithOptionsIgnoreKinds(t *testing.T) {
+	beforeYAML := `
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data
+  namespace: prod
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: prod
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app: api
+`
+	afterYAML := `
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: prod
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: api
+`
+
+	b, err := yaml.ParseManifests([]byte(beforeYAML))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := yaml.ParseManifests([]byte(afterYAML))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	report := CompareWithOptions(b, a, Options{IgnoreKinds: []string{" persistentvolumeclaim ", "ConfigMap"}})
+	if len(report.Findings) != 1 || report.Findings[0].Rule != RuleLoweredReplicas {
+		t.Fatalf("expected only LoweredReplicas when PVC is ignored, got %+v", report.Findings)
+	}
+
+	reportAllIgnored := CompareWithOptions(b, a, Options{IgnoreKinds: []string{"PersistentVolumeClaim", "Deployment"}})
+	if len(reportAllIgnored.Findings) != 0 {
+		t.Fatalf("expected 0 findings when all changed kinds are ignored, got %+v", reportAllIgnored.Findings)
+	}
+}

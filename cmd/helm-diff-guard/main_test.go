@@ -48,4 +48,10 @@ metadata:
 	if code != 0 {
 		t.Fatalf("expected exit code 0 when --fail-on-issues=false, got %d", code)
 	}
+
+	out.Reset()
+	code = run([]string{"--before", beforeFile, "--after", afterFile, "--ignore-kind", "ConfigMap,PersistentVolumeClaim"}, &out, &errBuf)
+	if code != 0 {
+		t.Fatalf("expected exit code 0 when PersistentVolumeClaim is ignored, got %d (output: %s)", code, out.String())
+	}
 }
